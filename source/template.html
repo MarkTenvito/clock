@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Clock</title>
+  <style>
+    /*
+      The Picture Works display clock. One self-contained file: the font
+      (Inter SemiBold, SIL Open Font License) and the logo are built in, so it
+      can be hosted anywhere as a single page.
+
+      Designed at 720 x 1920 (portrait). On any other screen size the design
+      is scaled to fit: the date and numbers stay centred, and the background
+      and logo reach the real edges of the screen.
+
+      Written for old Android players too (Chrome 30+): no CSS variables, no
+      grid, no clamp(); prefixed transforms.
+    */
+    @font-face {
+      font-family: 'ClockInter';
+      font-weight: 600;
+      font-style: normal;
+      src: url(data:font/woff2;base64,{{FONT}}) format('woff2');
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #050506;
+    }
+
+    body {
+      color: #f5f5f7;
+      font-family: 'ClockInter', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      font-weight: 600;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #stage {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 720px;
+      height: 1920px;
+      margin-left: -360px;
+      margin-top: -960px;
+      overflow: hidden;
+      background: -webkit-radial-gradient(50% 0%, ellipse cover, rgba(109,161,242,.16), rgba(109,161,242,0) 55%), #050506;
+      background: radial-gradient(ellipse at 50% 0%, rgba(109,161,242,.16), rgba(109,161,242,0) 55%), #050506;
+      -webkit-transform-origin: 50% 50%;
+      transform-origin: 50% 50%;
+    }
+
+    #content {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 1920px;
+    }
+
+    .date {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 430px;
+      text-align: center;
+      font-size: 30px;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      color: #8e8e93;
+      white-space: nowrap;
+    }
+    .date b { color: #f5f5f7; font-weight: 600; }
+
+    .digits {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 560px;
+      text-align: center;
+      font-size: 500px;
+      line-height: .86;
+      letter-spacing: -.035em;
+      -webkit-font-feature-settings: 'tnum';
+      font-feature-settings: 'tnum';
+      white-space: nowrap;
+    }
+    .digits div { height: 470px; }
+    #mm { color: #6da1f2; } /* The Picture Works blue */
+
+    .logo {
+      position: absolute;
+      right: 44px;
+      bottom: 44px;
+      width: 170px;
+      height: 85px;
+    }
+
+    /* Add ?debug=1 to the address to see whether the time check is working. */
+    #status {
+      display: none;
+      position: absolute;
+      left: 44px;
+      bottom: 60px;
+      font-size: 22px;
+      letter-spacing: .12em;
+      color: #8e8e93;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div id="content">
+      <div class="date" id="date"></div>
+      <div class="digits"><div id="hh">--</div><div id="mm">--</div></div>
+    </div>
+    <img class="logo" alt="The Picture Works" src="data:image/png;base64,{{LOGO}}" />
+    <div id="status"></div>
+  </div>
+
+  <script>
+    /*
+      =============================================================
+      SIMPLE CONFIG: edit these values and redeploy
+      =============================================================
+    */
+    var CONFIG = {
+      use24Hour: true,
+      showDate: true,
+      syncEveryMinutes: 5
+    };
+
+    /*
+      How the time works
+      1) It always shows Irish time, whatever time zone the screen is set to.
+         The screen's clock is only used as a count of milliseconds since 1970,
+         which does not depend on its time zone; the Irish summer-time rule is
+         applied here (irishTime).
+      2) It corrects the screen's clock against this page's own host, using the
+         Date header of a small HEAD request: five quick checks at start-up,
+         then every few minutes (every minute after a failed check). Slow
+         answers are ignored, and the answers are combined, because the header
+         only gives whole seconds. Small corrections are blended in.
+      3) With no connection it keeps running on the screen's clock and the last
+         correction. Where the page is served over https, sw.js keeps a copy so
+         it also opens with no connection.
+
+      ES5 only, so it runs on old Android WebViews: no let/const, no arrow
+      functions, no fetch.
+    */
+
+    /* irish-time:start */
+    // Irish summer time (UTC+1) runs from 01:00 UTC on the last Sunday in
+    // March to 01:00 UTC on the last Sunday in October, the EU rule. The rest
+    // of the year Ireland is on GMT (UTC+0). If the rule ever changes, change
+    // it here.
+    function lastSundayAt0100Utc(year, month) { // month: 0 = January
+      var d = new Date(Date.UTC(year, month + 1, 0, 1, 0, 0)); // last day of the month, 01:00 UTC
+      d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+      return d.getTime();
+    }
+
+    function irishOffsetMs(utcMs) {
+      var year = new Date(utcMs).getUTCFullYear();
+      var summer = utcMs >= lastSundayAt0100Utc(year, 2) && utcMs < lastSundayAt0100Utc(year, 9);
+      return summer ? 3600000 : 0;
+    }
+
+    function irishTime(utcMs) {
+      var d = new Date(utcMs + irishOffsetMs(utcMs));
+      return { h: d.getUTCHours(), m: d.getUTCMinutes(), s: d.getUTCSeconds() };
+    }
+    /* irish-time:end */
+
+    /* time-check:start */
+    var MAX_WAIT_MS = 3000;     // answers slower than this are ignored
+    var DRIFT_MS_PER_MIN = 20;  // how far a screen's clock may wander in a minute
+    var offsetLow = null, offsetHigh = null, lastSampleAt = 0;
+    var targetOffsetMs = 0, shownOffsetMs = 0, lastStepAt = Date.now();
+
+    // One answer from the host. The Date header is in whole seconds, so the
+    // host's real time was in [date, date + 1 s) at some moment between
+    // sending and the answer arriving. That puts (host clock - screen clock)
+    // in a range, and each answer narrows it.
+    function takeSample(sentAt, answeredAt, dateHeader) {
+      var hostMs = Date.parse(dateHeader);
+      var waited = answeredAt - sentAt;
+      if (isNaN(hostMs) || waited < 0 || waited > MAX_WAIT_MS) return false;
+      var low = hostMs - answeredAt;
+      var high = hostMs + 1000 - sentAt;
+      if (offsetLow !== null) {
+        var slack = Math.max(0, sentAt - lastSampleAt) / 60000 * DRIFT_MS_PER_MIN;
+        offsetLow -= slack;
+        offsetHigh += slack;
+      }
+      if (offsetLow === null || low > offsetHigh || high < offsetLow) {
+        offsetLow = low;   // first answer, or the screen's clock has jumped
+        offsetHigh = high;
+      } else {
+        offsetLow = Math.max(offsetLow, low);
+        offsetHigh = Math.min(offsetHigh, high);
+      }
+      lastSampleAt = sentAt;
+      targetOffsetMs = (offsetLow + offsetHigh) / 2;
+      return true;
+    }
+
+    // The correction in use. Small changes are blended in at most 10% faster
+    // or slower than real time; big ones (over 2 s, such as a screen whose
+    // clock was simply wrong) apply at once.
+    function currentOffsetMs() {
+      var now = Date.now();
+      var step = now - lastStepAt;
+      var diff = targetOffsetMs - shownOffsetMs;
+      lastStepAt = now;
+      if (Math.abs(diff) > 2000 || step < 0 || step > 60000) {
+        shownOffsetMs = targetOffsetMs;
+      } else {
+        shownOffsetMs += Math.max(-step * 0.1, Math.min(step * 0.1, diff));
+      }
+      return shownOffsetMs;
+    }
+    /* time-check:end */
+
+    var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+      'August', 'September', 'October', 'November', 'December'];
+
+    // The Irish calendar date, from the same rule as irishTime.
+    function irishDate(utcMs) {
+      var d = new Date(utcMs + irishOffsetMs(utcMs));
+      return { dow: d.getUTCDay(), day: d.getUTCDate(), month: d.getUTCMonth() };
+    }
+
+    var lastSyncOk = false;
+    var syncBusy = false;
+    var quickChecksLeft = 4;
+    var shown = { h: null, m: null, date: null };
+    var DEBUG = /[?&]debug=1/.test(window.location.search);
+    // ?preview=21:42 shows a fixed time, for checking the design.
+    var PREVIEW = /[?&]preview=(\d\d):(\d\d)/.exec(window.location.search);
+
+    function pad(n) {
+      return (n < 10 ? '0' : '') + n;
+    }
+
+    function byId(id) {
+      return document.getElementById(id);
+    }
+
+    function renderClock() {
+      var nowMs = Date.now() + currentOffsetMs();
+      var t = irishTime(nowMs);
+      var dt = irishDate(nowMs);
+      if (PREVIEW) { t.h = +PREVIEW[1]; t.m = +PREVIEW[2]; }
+      var h = t.h;
+
+      if (!CONFIG.use24Hour) {
+        h = h % 12;
+        if (h === 0) h = 12;
+      }
+
+      // Only touch the page when something changes: easier on slow players.
+      if (h !== shown.h) { shown.h = h; byId('hh').innerHTML = pad(h); }
+      if (t.m !== shown.m) { shown.m = t.m; byId('mm').innerHTML = pad(t.m); }
+
+      var dateKey = dt.dow + '/' + dt.day + '/' + dt.month;
+      if (dateKey !== shown.date) {
+        shown.date = dateKey;
+        byId('date').innerHTML = CONFIG.showDate ?
+          '<b>' + DAYS[dt.dow] + '</b>&nbsp; ' + dt.day + ' ' + MONTHS[dt.month] : '';
+      }
+    }
+
+    function setStatus(ok) {
+      if (!DEBUG) return;
+      var el = byId('status');
+      el.style.display = 'block';
+      el.innerHTML = ok ? 'TIME CHECKED' : 'SCREEN CLOCK ONLY';
+      el.style.color = ok ? '#7ddc7d' : '#ffb020';
+    }
+
+    function syncWithHost() {
+      if (syncBusy) return;
+      var xhr;
+      try { xhr = new XMLHttpRequest(); } catch (e) { setStatus(false); return; }
+
+      var sentAt = Date.now();
+      var finished = false;
+      syncBusy = true;
+
+      function finish(ok) {
+        if (finished) return;
+        finished = true;
+        syncBusy = false;
+        lastSyncOk = ok;
+        setStatus(ok);
+      }
+
+      try {
+        xhr.open('HEAD', window.location.pathname + '?clock_sync=' + sentAt, true);
+        xhr.timeout = MAX_WAIT_MS + 2000;
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState !== 4) return;
+          var answeredAt = Date.now();
+          var date = xhr.status ? xhr.getResponseHeader('Date') : null;
+          finish(!!date && takeSample(sentAt, answeredAt, date));
+        };
+        xhr.ontimeout = xhr.onerror = function () { finish(false); };
+        xhr.send(null);
+      } catch (e) {
+        finish(false);
+      }
+    }
+
+    // Quick checks 2.7 s apart land at different points within a second,
+    // which sharpens the answer; after that, every few minutes.
+    function scheduleNextCheck() {
+      var wait;
+      if (quickChecksLeft > 0) {
+        quickChecksLeft--;
+        wait = 2700;
+      } else {
+        wait = (lastSyncOk ? CONFIG.syncEveryMinutes * 60000 : 60000) + 370;
+      }
+      setTimeout(function () {
+        syncWithHost();
+        scheduleNextCheck();
+      }, wait);
+    }
+
+    // Scale the 720 x 1920 design to fit whatever screen this is. The stage
+    // takes the screen's own shape, so the background and logo reach its
+    // edges; the date and numbers stay in a 1920-high block in the middle.
+    function fitStage() {
+      var w = window.innerWidth, h = window.innerHeight;
+      if (!w || !h) return;
+      var s = Math.min(w / 720, h / 1920);
+      var sw = w / s, sh = h / s;
+      var stage = byId('stage');
+      stage.style.width = sw + 'px';
+      stage.style.height = sh + 'px';
+      stage.style.marginLeft = (-sw / 2) + 'px';
+      stage.style.marginTop = (-sh / 2) + 'px';
+      stage.style.webkitTransform = 'scale(' + s + ')';
+      stage.style.transform = 'scale(' + s + ')';
+      byId('content').style.top = ((sh - 1920) / 2) + 'px';
+    }
+
+    fitStage();
+    window.addEventListener('resize', fitStage);
+    window.addEventListener('orientationchange', fitStage);
+
+    renderClock();
+    setInterval(renderClock, 500);
+
+    syncWithHost();
+    scheduleNextCheck();
+
+    // When the connection comes back, check straight away.
+    window.addEventListener('online', function () { syncWithHost(); });
+
+    // If the display sleeps/wakes, repaint and check immediately.
+    var hiddenKey = typeof document.hidden !== 'undefined' ? 'hidden' :
+      (typeof document.webkitHidden !== 'undefined' ? 'webkitHidden' : null);
+    if (hiddenKey) {
+      document.addEventListener(hiddenKey === 'hidden' ? 'visibilitychange' : 'webkitvisibilitychange', function () {
+        if (!document[hiddenKey]) {
+          fitStage();
+          renderClock();
+          syncWithHost();
+        }
+      });
+    }
+
+    // Keep a copy of the page on the screen so it opens with no connection
+    // (browsers allow this only over https; elsewhere it quietly does nothing).
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        try { navigator.serviceWorker.register('sw.js').then(null, function () {}); } catch (e) {}
+      });
+    }
+  </script>
+</body>
+</html>
