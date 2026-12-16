@@ -2,7 +2,10 @@
 
 A full-screen portrait clock for digital signage screens.
 
-**Address:** https://marktenvito.github.io/clock/
+**Address for screens:** https://tenvito-clock.onrender.com/
+
+A second copy runs at https://marktenvito.github.io/clock/ for newer players
+only; see the note on Android below.
 
 - **Irish time, always.** It shows Europe/Dublin time, summer time included,
   whatever time zone the screen itself is set to.
@@ -14,16 +17,18 @@ A full-screen portrait clock for digital signage screens.
   clock. After one visit online it also opens with no connection: `sw.js`
   keeps a copy of the page on the screen.
 - **Older Android players.** The page runs on Android 4.4 browsers and up, with
-  no modern-only CSS or JavaScript. The secure connection itself needs Android
-  7.1.1 or newer: older Android does not trust the certificate GitHub Pages
-  uses.
+  no modern-only CSS or JavaScript. The secure connection matters too. Render's
+  certificate leads back to GlobalSign Root CA, which old Android trusts, until
+  that link expires on 28 Jan 2028. GitHub Pages (and tenvito.com) use Let's
+  Encrypt, which Android older than 7.1.1 does not trust, so on those players
+  the GitHub address shows a white page.
 - **Not for search engines.** The page is marked `noindex` and nothing links to it.
 
 ## Changing the wording
 
 Edit `CONFIG` in `index.html` (title, sponsor, footer, 24-hour, seconds) and
-commit to `main`. GitHub Pages republishes in about a minute. Screens pick the
-change up the next time they load the page.
+commit to `main`. Render (and GitHub Pages) republish within a minute or two.
+Screens pick the change up the next time they load the page.
 
 ## Tests
 

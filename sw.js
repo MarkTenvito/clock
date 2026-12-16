@@ -9,7 +9,7 @@
 */
 var CACHE_PREFIX = 'clock-';
 var CACHE = CACHE_PREFIX + 'v1';
-var PAGE = self.registration.scope; // https://marktenvito.github.io/clock/
+var PAGE = self.registration.scope; // e.g. https://tenvito-clock.onrender.com/
 
 function worthKeeping(response) {
   var type = (response && response.headers.get('Content-Type')) || '';
