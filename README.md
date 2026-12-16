@@ -2,8 +2,9 @@
 
 A full-screen portrait clock for The Picture Works' signage screens, for when
 there's no advertising to show. Black screen, the hour in white above the
-minutes in Picture Works blue, the seconds in grey below them, the day and
-date at the top, and the white Picture Works logo in the bottom-right corner.
+minutes in Picture Works blue, the seconds in white below them (lined up on
+the right), the day and date at the top, and the white Picture Works logo in
+the bottom-right corner.
 
 Everything, logo included, sits in one 720 × 1920 frame. On a screen of any
 other size the whole frame is scaled to fit and centred.

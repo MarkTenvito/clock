@@ -81,21 +81,18 @@
       font-feature-settings: 'tnum';
       white-space: nowrap;
     }
-    .digits div { height: 470px; }
+    /* The column is as wide as the big numbers, so the seconds line up
+       with their right-hand edge. */
+    .column { display: inline-block; text-align: right; }
+    #hh, #mm { height: 470px; }
     #mm { color: #6da1f2; } /* The Picture Works blue */
 
     .seconds {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 1440px;
-      text-align: center;
+      margin-top: 40px;
+      margin-right: 6px; /* lines up the edges of the digits */
       font-size: 170px;
       line-height: .86;
       letter-spacing: -.02em;
-      -webkit-font-feature-settings: 'tnum';
-      font-feature-settings: 'tnum';
-      color: #8e8e93;
     }
 
     .logo {
@@ -121,8 +118,9 @@
 <body>
   <div id="stage">
     <div class="date" id="date"></div>
-    <div class="digits"><div id="hh">--</div><div id="mm">--</div></div>
-    <div class="seconds" id="ss"></div>
+    <div class="digits"><div class="column">
+      <div id="hh">--</div><div id="mm">--</div><div class="seconds" id="ss"></div>
+    </div></div>
     <img class="logo" alt="The Picture Works" src="data:image/png;base64,{{LOGO}}" />
     <div id="status"></div>
   </div>
