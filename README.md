@@ -2,11 +2,11 @@
 
 A full-screen portrait clock for The Picture Works' signage screens, for when
 there's no advertising to show. Black screen, the hour in white above the
-minutes in Picture Works blue, the day and date above them, and the white
-Picture Works logo in the bottom-right corner. No seconds.
+minutes in Picture Works blue, the seconds in grey below them, the day and
+date at the top, and the white Picture Works logo in the bottom-right corner.
 
-Designed for 720 × 1920. Other screen shapes work too: the clock stays in the
-middle at the same proportions and the logo moves to the screen's own corner.
+Everything, logo included, sits in one 720 × 1920 frame. On a screen of any
+other size the whole frame is scaled to fit and centred.
 
 **Addresses**
 
@@ -47,11 +47,13 @@ Add these to the end of the address:
 
 - `?debug=1` shows whether the time check worked: TIME CHECKED, or SCREEN CLOCK
   ONLY when it couldn't reach the server.
-- `?preview=21:42` shows a fixed time, for checking the design.
+- `?preview=21:42` shows a fixed hour and minute (the seconds keep ticking);
+  `?preview=21:42:30` fixes the seconds too.
 
 ## Changing it
 
-Small changes (12-hour clock, hiding the date, how often it checks the time):
+Small changes (12-hour clock, hiding the seconds or the date, how often it
+checks the time):
 edit `CONFIG` near the top of the script in `index.html`.
 
 Design changes: edit `source/template.html`, then rebuild `index.html`:

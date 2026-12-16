@@ -11,9 +11,8 @@
       (Inter SemiBold, SIL Open Font License) and the logo are built in, so it
       can be hosted anywhere as a single page.
 
-      Designed at 720 x 1920 (portrait). On any other screen size the design
-      is scaled to fit: the date and numbers stay centred, and the background
-      and logo reach the real edges of the screen.
+      Everything sits in one 720 x 1920 frame (portrait). On a screen of any
+      other size the whole frame is scaled to fit and centred, logo included.
 
       Written for old Android players too (Chrome 30+): no CSS variables, no
       grid, no clamp(); prefixed transforms.
@@ -55,19 +54,11 @@
       transform-origin: 50% 50%;
     }
 
-    #content {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 0;
-      height: 1920px;
-    }
-
     .date {
       position: absolute;
       left: 0;
       right: 0;
-      top: 430px;
+      top: 330px;
       text-align: center;
       font-size: 30px;
       letter-spacing: .16em;
@@ -81,7 +72,7 @@
       position: absolute;
       left: 0;
       right: 0;
-      top: 560px;
+      top: 460px;
       text-align: center;
       font-size: 500px;
       line-height: .86;
@@ -92,6 +83,20 @@
     }
     .digits div { height: 470px; }
     #mm { color: #6da1f2; } /* The Picture Works blue */
+
+    .seconds {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 1440px;
+      text-align: center;
+      font-size: 170px;
+      line-height: .86;
+      letter-spacing: -.02em;
+      -webkit-font-feature-settings: 'tnum';
+      font-feature-settings: 'tnum';
+      color: #8e8e93;
+    }
 
     .logo {
       position: absolute;
@@ -115,10 +120,9 @@
 </head>
 <body>
   <div id="stage">
-    <div id="content">
-      <div class="date" id="date"></div>
-      <div class="digits"><div id="hh">--</div><div id="mm">--</div></div>
-    </div>
+    <div class="date" id="date"></div>
+    <div class="digits"><div id="hh">--</div><div id="mm">--</div></div>
+    <div class="seconds" id="ss"></div>
     <img class="logo" alt="The Picture Works" src="data:image/png;base64,{{LOGO}}" />
     <div id="status"></div>
   </div>
@@ -131,6 +135,7 @@
     */
     var CONFIG = {
       use24Hour: true,
+      showSeconds: true,
       showDate: true,
       syncEveryMinutes: 5
     };
@@ -240,10 +245,10 @@
     var lastSyncOk = false;
     var syncBusy = false;
     var quickChecksLeft = 4;
-    var shown = { h: null, m: null, date: null };
+    var shown = { h: null, m: null, s: null, date: null };
     var DEBUG = /[?&]debug=1/.test(window.location.search);
-    // ?preview=21:42 shows a fixed time, for checking the design.
-    var PREVIEW = /[?&]preview=(\d\d):(\d\d)/.exec(window.location.search);
+    // ?preview=21:42 (or 21:42:30) shows a fixed time, for checking the design.
+    var PREVIEW = /[?&]preview=(\d\d):(\d\d)(?::(\d\d))?/.exec(window.location.search);
 
     function pad(n) {
       return (n < 10 ? '0' : '') + n;
@@ -257,7 +262,11 @@
       var nowMs = Date.now() + currentOffsetMs();
       var t = irishTime(nowMs);
       var dt = irishDate(nowMs);
-      if (PREVIEW) { t.h = +PREVIEW[1]; t.m = +PREVIEW[2]; }
+      if (PREVIEW) {
+        t.h = +PREVIEW[1];
+        t.m = +PREVIEW[2];
+        if (PREVIEW[3]) t.s = +PREVIEW[3];
+      }
       var h = t.h;
 
       if (!CONFIG.use24Hour) {
@@ -268,6 +277,7 @@
       // Only touch the page when something changes: easier on slow players.
       if (h !== shown.h) { shown.h = h; byId('hh').innerHTML = pad(h); }
       if (t.m !== shown.m) { shown.m = t.m; byId('mm').innerHTML = pad(t.m); }
+      if (CONFIG.showSeconds && t.s !== shown.s) { shown.s = t.s; byId('ss').innerHTML = pad(t.s); }
 
       var dateKey = dt.dow + '/' + dt.day + '/' + dt.month;
       if (dateKey !== shown.date) {
@@ -334,30 +344,28 @@
       }, wait);
     }
 
-    // Scale the 720 x 1920 design to fit whatever screen this is. The stage
-    // takes the screen's own shape, so the background and logo reach its
-    // edges; the date and numbers stay in a 1920-high block in the middle.
+    // Scale the 720 x 1920 frame to fit whatever screen this is, centred.
     function fitStage() {
       var w = window.innerWidth, h = window.innerHeight;
       if (!w || !h) return;
       var s = Math.min(w / 720, h / 1920);
-      var sw = w / s, sh = h / s;
       var stage = byId('stage');
-      stage.style.width = sw + 'px';
-      stage.style.height = sh + 'px';
-      stage.style.marginLeft = (-sw / 2) + 'px';
-      stage.style.marginTop = (-sh / 2) + 'px';
       stage.style.webkitTransform = 'scale(' + s + ')';
       stage.style.transform = 'scale(' + s + ')';
-      byId('content').style.top = ((sh - 1920) / 2) + 'px';
     }
 
     fitStage();
     window.addEventListener('resize', fitStage);
     window.addEventListener('orientationchange', fitStage);
 
-    renderClock();
-    setInterval(renderClock, 500);
+    // Redraw just after each second begins, so the seconds tick evenly.
+    function tick() {
+      renderClock();
+      var ms = (Date.now() + shownOffsetMs) % 1000;
+      if (ms < 0) ms += 1000;
+      setTimeout(tick, 1000 - ms + 20);
+    }
+    tick();
 
     syncWithHost();
     scheduleNextCheck();
