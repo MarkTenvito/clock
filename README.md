@@ -1,0 +1,37 @@
+# Time After Time: display clock
+
+A full-screen portrait clock for digital signage screens.
+
+**Address:** https://marktenvito.github.io/clock/
+
+- **Irish time, always.** It shows Europe/Dublin time, summer time included,
+  whatever time zone the screen itself is set to.
+- **Checks the time.** At start-up and then every 5 minutes it compares the
+  screen's clock with the web host's, and corrects it. Corrections are blended
+  in, so the seconds never jump or repeat. The status reads SYNC after a good
+  check and LOCAL when the host can't be reached.
+- **Works offline.** With no connection it keeps running from the screen's own
+  clock. After one visit online it also opens with no connection: `sw.js`
+  keeps a copy of the page on the screen.
+- **Older Android players.** The page runs on Android 4.4 browsers and up, with
+  no modern-only CSS or JavaScript. The secure connection itself needs Android
+  7.1.1 or newer: older Android does not trust the certificate GitHub Pages
+  uses.
+- **Not for search engines.** The page is marked `noindex` and nothing links to it.
+
+## Changing the wording
+
+Edit `CONFIG` in `index.html` (title, sponsor, footer, 24-hour, seconds) and
+commit to `main`. GitHub Pages republishes in about a minute. Screens pick the
+change up the next time they load the page.
+
+## Tests
+
+```
+node tests/clock.test.js
+```
+
+These tests check the Irish time against the time zone database every 15
+minutes from 2024 to 2040, and minute by minute around each clock change. They
+also check the time correction against a simulated host. Run them under any
+`TZ`; the results must not change.

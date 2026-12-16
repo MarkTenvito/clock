@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <title>Time After Time</title>
+  <style>
+    /*
+      Built to work on older Android players too (Android 4.4 WebView and up):
+      plain colours rather than CSS variables, flexbox rather than grid,
+      margins rather than flex gap, top/right/bottom/left rather than inset,
+      and prefixed animation and transform. Every clamp() and min() has a
+      plain value before it, and on players without aspect-ratio the script
+      works out the same sizes itself (legacyLayout, below).
+
+      Colours: background #000, text #f7f7f7, muted #9b9b9f,
+      lime #9cff57, blue #52d7ff, pink #ff5e96.
+    */
+
+    *{box-sizing:border-box}
+    html,body{
+      margin:0;
+      width:100%;
+      height:100%;
+      background:#000;
+      color:#f7f7f7;
+      overflow:hidden;
+      font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;
+      -webkit-font-smoothing:antialiased;
+      text-rendering:optimizeLegibility;
+    }
+
+    body{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    .stage{
+      position:relative;
+      width:100vw;
+      height:100vh;
+      min-height:100vh;
+      background:
+        radial-gradient(circle at 50% 16%, rgba(82,215,255,.10), transparent 30%),
+        radial-gradient(circle at 50% 84%, rgba(255,94,150,.08), transparent 30%),
+        #000;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:space-between;
+      padding:5.5vh 5vw 4.5vh;
+    }
+
+    .top{
+      width:100%;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      font-size:22px;
+      font-size:clamp(14px,2.4vw,22px);
+      letter-spacing:.20em;
+      text-transform:uppercase;
+      color:#9b9b9f;
+    }
+
+    .brand{
+      font-weight:700;
+      color:#f7f7f7;
+    }
+
+    .status{
+      display:flex;
+      align-items:center;
+      letter-spacing:.08em;
+    }
+
+    .dot{
+      width:.62em;
+      height:.62em;
+      margin-right:.55em;
+      border-radius:50%;
+      background:#9cff57;
+      box-shadow:0 0 16px rgba(156,255,87,.7);
+    }
+
+    .watch{
+      width:88vw;
+      width:min(88vw, 620px);
+      aspect-ratio:0.74;
+      max-height:73vh;
+      border-radius:14%;
+      position:relative;
+      padding:4.7%;
+      background:linear-gradient(145deg,#18181a,#070708 52%,#141416);
+      box-shadow:
+        0 0 0 2px #242427 inset,
+        0 18px 70px rgba(0,0,0,.55);
+      display:flex;
+      align-items:stretch;
+      justify-content:stretch;
+    }
+
+    .watch::before{
+      content:"";
+      position:absolute;
+      top:2.4%;
+      right:2.4%;
+      bottom:2.4%;
+      left:2.4%;
+      border-radius:12%;
+      border:2px solid #26262a;
+      pointer-events:none;
+    }
+
+    .watch::after{
+      content:"";
+      position:absolute;
+      top:15%;
+      right:-2.8%;
+      width:2.5%;
+      height:17%;
+      background:#202024;
+      border-radius:999px;
+      box-shadow:0 0 0 1px #303036 inset;
+    }
+
+    .face{
+      width:100%;
+      height:100%;
+      border-radius:10%;
+      background:#020203;
+      border:1px solid #1d1d20;
+      display:flex;
+      flex-direction:column;
+      padding:7.5% 7%;
+      position:relative;
+      overflow:hidden;
+    }
+
+    .face::before,
+    .face::after{
+      content:"";
+      position:absolute;
+      top:3.5%;
+      right:3.5%;
+      bottom:3.5%;
+      left:3.5%;
+      border-radius:9%;
+      border:4px solid #9cff57;
+      opacity:.95;
+      pointer-events:none;
+    }
+
+    .face::after{
+      top:5.2%;
+      right:5.2%;
+      bottom:5.2%;
+      left:5.2%;
+      border-color:#52d7ff;
+      opacity:.78;
+    }
+
+    .label{
+      position:relative;
+      z-index:2;
+      flex-shrink:0;
+      font-size:26px;
+      font-size:clamp(15px,2.9vw,26px);
+      font-weight:800;
+      letter-spacing:.14em;
+      text-transform:uppercase;
+      text-align:center;
+      margin-top:1.2vh;
+    }
+
+    .clock{
+      position:relative;
+      z-index:2;
+      flex:1 1 auto;
+      display:flex;
+      flex-direction:column;
+      justify-content:center;
+      width:100%;
+      text-align:center;
+      font-variant-numeric:tabular-nums lining-nums;
+    }
+
+    .hm{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      /* 169px = 24vw when the watch reaches its 620px cap (24/88 of 620), so
+         the digits keep the watch's proportions; at 196px they ran past the
+         rings on any portrait screen a little shorter than 9:16. */
+      font-size:169px;
+      font-size:clamp(92px,24vw,169px);
+      font-weight:800;
+      letter-spacing:-.075em;
+      line-height:.82;
+      white-space:nowrap;
+    }
+
+    .colon{
+      margin:0 .04em;
+      color:#9cff57;
+      -webkit-transform:translateY(-.04em);
+      transform:translateY(-.04em);
+      -webkit-animation:pulse 1s steps(1,end) infinite;
+      animation:pulse 1s steps(1,end) infinite;
+    }
+
+    @-webkit-keyframes pulse{
+      0%,49%{opacity:1}
+      50%,100%{opacity:.30}
+    }
+
+    @keyframes pulse{
+      0%,49%{opacity:1}
+      50%,100%{opacity:.30}
+    }
+
+    .seconds{
+      margin-top:2.1vh;
+      font-size:58px;
+      font-size:clamp(32px,7vw,58px);
+      font-weight:600;
+      letter-spacing:.08em;
+      color:#52d7ff;
+    }
+
+    .sponsor{
+      position:relative;
+      z-index:2;
+      flex-shrink:0;
+      margin:0 auto 1.3vh;
+      width:88%;
+      min-height:7.4vh;
+      border:1px solid #28282d;
+      background:linear-gradient(180deg,#111114,#09090b);
+      border-radius:22px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:1.6vh 2.5vw;
+      text-align:center;
+    }
+
+    .sponsor-inner{
+      width:100%;
+    }
+
+    .sponsor-kicker{
+      font-size:16px;
+      font-size:clamp(11px,1.8vw,16px);
+      letter-spacing:.20em;
+      text-transform:uppercase;
+      color:#9b9b9f;
+      margin-bottom:.55vh;
+    }
+
+    .sponsor-name{
+      font-size:34px;
+      font-size:clamp(18px,4.2vw,34px);
+      line-height:1.05;
+      font-weight:800;
+      letter-spacing:.01em;
+    }
+
+    .footer{
+      width:100%;
+      text-align:center;
+      color:#6f6f74;
+      letter-spacing:.16em;
+      text-transform:uppercase;
+      font-size:15px;
+      font-size:clamp(10px,1.8vw,15px);
+    }
+
+    @media (max-aspect-ratio: 9/16) {
+      .watch{
+        width:90vw;
+        max-height:76vh;
+      }
+      .hm{
+        font-size:190px;
+        font-size:clamp(84px,25vw,190px);
+      }
+    }
+
+    /* Helps older Android WebViews avoid selection/callout UI */
+    *{
+      -webkit-user-select:none;
+      user-select:none;
+      -webkit-tap-highlight-color:transparent;
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <div class="top">
+      <div class="brand" id="topBrand">TENVITO</div>
+      <div class="status">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">LIVE</span>
+      </div>
+    </div>
+
+    <section class="watch" aria-label="Clock">
+      <div class="face">
+        <div class="label" id="title">TIME AFTER TIME</div>
+
+        <div class="clock">
+          <div class="hm">
+            <span id="hours">12</span>
+            <span class="colon">:</span>
+            <span id="minutes">00</span>
+          </div>
+          <div class="seconds" id="seconds">00</div>
+        </div>
+
+        <div class="sponsor">
+          <div class="sponsor-inner">
+            <div class="sponsor-kicker" id="sponsorKicker">Presented by</div>
+            <div class="sponsor-name" id="sponsorName">YOUR BRAND HERE</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer" id="footerText">Tenvito Display Clock</div>
+  </main>
+
+  <script>
+    /*
+      =============================================================
+      SIMPLE CONFIG — edit these values and redeploy
+      =============================================================
+    */
+    var CONFIG = {
+      title: "TIME AFTER TIME",
+      topBrand: "TENVITO",
+      sponsorKicker: "Presented by",
+      sponsorName: "YOUR BRAND HERE",
+      footerText: "Tenvito Display Clock",
+      use24Hour: true,
+      showSeconds: true,
+      syncEveryMinutes: 5
+    };
+
+    /*
+      How the time works
+      1) It always shows Irish time, whatever time zone the screen is set to.
+         The screen's clock is only used as a count of milliseconds since 1970,
+         which does not depend on its time zone; the Irish summer-time rule is
+         applied here (irishTime).
+      2) It corrects the screen's clock against this page's own host, using the
+         Date header of a small HEAD request: five quick checks at start-up,
+         then every few minutes (every minute after a failed check). Slow
+         answers are ignored, and the answers are combined, because the header
+         only gives whole seconds. Small corrections are blended in, so a
+         second never repeats or gets skipped.
+      3) With no connection it keeps running on the screen's clock and the last
+         correction, and the status reads LOCAL until a check succeeds again.
+         sw.js keeps a copy of the page so it also opens with no connection.
+
+      ES5 only, so it runs on old Android WebViews: no let/const, no arrow
+      functions, no fetch.
+    */
+
+    /* irish-time:start */
+    // Irish summer time (UTC+1) runs from 01:00 UTC on the last Sunday in
+    // March to 01:00 UTC on the last Sunday in October, the EU rule. The rest
+    // of the year Ireland is on GMT (UTC+0). If the rule ever changes, change
+    // it here.
+    function lastSundayAt0100Utc(year, month) { // month: 0 = January
+      var d = new Date(Date.UTC(year, month + 1, 0, 1, 0, 0)); // last day of the month, 01:00 UTC
+      d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+      return d.getTime();
+    }
+
+    function irishOffsetMs(utcMs) {
+      var year = new Date(utcMs).getUTCFullYear();
+      var summer = utcMs >= lastSundayAt0100Utc(year, 2) && utcMs < lastSundayAt0100Utc(year, 9);
+      return summer ? 3600000 : 0;
+    }
+
+    function irishTime(utcMs) {
+      var d = new Date(utcMs + irishOffsetMs(utcMs));
+      return { h: d.getUTCHours(), m: d.getUTCMinutes(), s: d.getUTCSeconds() };
+    }
+    /* irish-time:end */
+
+    /* time-check:start */
+    var MAX_WAIT_MS = 3000;     // answers slower than this are ignored
+    var DRIFT_MS_PER_MIN = 20;  // how far a screen's clock may wander in a minute
+    var offsetLow = null, offsetHigh = null, lastSampleAt = 0;
+    var targetOffsetMs = 0, shownOffsetMs = 0, lastStepAt = Date.now();
+
+    // One answer from the host. The Date header is in whole seconds, so the
+    // host's real time was in [date, date + 1 s) at some moment between
+    // sending and the answer arriving. That puts (host clock - screen clock)
+    // in a range, and each answer narrows it.
+    function takeSample(sentAt, answeredAt, dateHeader) {
+      var hostMs = Date.parse(dateHeader);
+      var waited = answeredAt - sentAt;
+      if (isNaN(hostMs) || waited < 0 || waited > MAX_WAIT_MS) return false;
+      var low = hostMs - answeredAt;
+      var high = hostMs + 1000 - sentAt;
+      if (offsetLow !== null) {
+        var slack = Math.max(0, sentAt - lastSampleAt) / 60000 * DRIFT_MS_PER_MIN;
+        offsetLow -= slack;
+        offsetHigh += slack;
+      }
+      if (offsetLow === null || low > offsetHigh || high < offsetLow) {
+        offsetLow = low;   // first answer, or the screen's clock has jumped
+        offsetHigh = high;
+      } else {
+        offsetLow = Math.max(offsetLow, low);
+        offsetHigh = Math.min(offsetHigh, high);
+      }
+      lastSampleAt = sentAt;
+      targetOffsetMs = (offsetLow + offsetHigh) / 2;
+      return true;
+    }
+
+    // The correction in use. Small changes are blended in at most 10% faster
+    // or slower than real time; big ones (over 2 s, such as a screen whose
+    // clock was simply wrong) apply at once.
+    function currentOffsetMs() {
+      var now = Date.now();
+      var step = now - lastStepAt;
+      var diff = targetOffsetMs - shownOffsetMs;
+      lastStepAt = now;
+      if (Math.abs(diff) > 2000 || step < 0 || step > 60000) {
+        shownOffsetMs = targetOffsetMs;
+      } else {
+        shownOffsetMs += Math.max(-step * 0.1, Math.min(step * 0.1, diff));
+      }
+      return shownOffsetMs;
+    }
+    /* time-check:end */
+
+    var lastSyncOk = false;
+    var syncBusy = false;
+    var quickChecksLeft = 4;
+    var shown = { h: null, m: null, s: null };
+
+    function pad(n){
+      return (n < 10 ? "0" : "") + n;
+    }
+
+    function byId(id){
+      return document.getElementById(id);
+    }
+
+    function applyConfig(){
+      byId("title").textContent = CONFIG.title;
+      byId("topBrand").textContent = CONFIG.topBrand;
+      byId("sponsorKicker").textContent = CONFIG.sponsorKicker;
+      byId("sponsorName").textContent = CONFIG.sponsorName;
+      byId("footerText").textContent = CONFIG.footerText;
+      byId("seconds").style.display = CONFIG.showSeconds ? "block" : "none";
+    }
+
+    function renderClock(){
+      var t = irishTime(Date.now() + currentOffsetMs());
+      var h = t.h;
+
+      if (!CONFIG.use24Hour){
+        h = h % 12;
+        if (h === 0) h = 12;
+      }
+
+      // Only touch the page when a digit changes: easier on slow players.
+      if (h !== shown.h){ shown.h = h; byId("hours").textContent = pad(h); }
+      if (t.m !== shown.m){ shown.m = t.m; byId("minutes").textContent = pad(t.m); }
+      if (t.s !== shown.s){ shown.s = t.s; byId("seconds").textContent = pad(t.s); }
+    }
+
+    function setStatus(ok){
+      var dot = byId("statusDot");
+      var text = byId("statusText");
+
+      if (ok){
+        dot.style.background = "#9cff57";
+        dot.style.boxShadow = "0 0 16px rgba(156,255,87,.7)";
+        text.textContent = "SYNC";
+      } else {
+        dot.style.background = "#ffb020";
+        dot.style.boxShadow = "0 0 16px rgba(255,176,32,.55)";
+        text.textContent = "LOCAL";
+      }
+    }
+
+    function syncWithHost(){
+      if (syncBusy) return;
+      var xhr;
+      try { xhr = new XMLHttpRequest(); } catch (e) { setStatus(false); return; }
+
+      var sentAt = Date.now();
+      var finished = false;
+      syncBusy = true;
+
+      function finish(ok){
+        if (finished) return;
+        finished = true;
+        syncBusy = false;
+        lastSyncOk = ok;
+        setStatus(ok);
+      }
+
+      try {
+        xhr.open("HEAD", window.location.pathname + "?clock_sync=" + sentAt, true);
+        xhr.timeout = MAX_WAIT_MS + 2000;
+        xhr.onreadystatechange = function(){
+          if (xhr.readyState !== 4) return;
+          var answeredAt = Date.now();
+          var date = xhr.status ? xhr.getResponseHeader("Date") : null;
+          finish(!!date && takeSample(sentAt, answeredAt, date));
+        };
+        xhr.ontimeout = xhr.onerror = function(){ finish(false); };
+        xhr.send(null);
+      } catch (e) {
+        finish(false);
+      }
+    }
+
+    // Quick checks 2.7 s apart land at different points within a second,
+    // which sharpens the answer; after that, every few minutes.
+    function scheduleNextCheck(){
+      var wait;
+      if (quickChecksLeft > 0){
+        quickChecksLeft--;
+        wait = 2700;
+      } else {
+        wait = (lastSyncOk ? CONFIG.syncEveryMinutes * 60000 : 60000) + 370;
+      }
+      setTimeout(function(){
+        syncWithHost();
+        scheduleNextCheck();
+      }, wait);
+    }
+
+    /*
+      Players without aspect-ratio (older than Chrome 88) also lack, or nearly
+      lack, clamp() and min(). There the script sets the same sizes the CSS
+      describes. Add ?legacy=1 to the address to try this on a new browser.
+    */
+    var NEEDS_LEGACY_LAYOUT = /[?&]legacy=1/.test(window.location.search) ||
+      !(window.CSS && window.CSS.supports && window.CSS.supports("aspect-ratio", "1 / 1"));
+
+    function fitPx(min, vw, max){
+      return Math.max(min, Math.min(max, window.innerWidth * vw / 100)) + "px";
+    }
+
+    function setFont(selector, size){
+      var el = document.querySelector(selector);
+      if (el) el.style.fontSize = size;
+    }
+
+    function legacyLayout(){
+      var w = window.innerWidth;
+      var h = window.innerHeight;
+      if (!w || !h) return;
+
+      var tall = w / h <= 9 / 16; // the same test as the CSS media query
+      var watchW = tall ? 0.90 * w : Math.min(0.88 * w, 620);
+      var watchH = Math.min(watchW / 0.74, (tall ? 0.76 : 0.73) * h);
+      var watch = document.querySelector(".watch");
+      watch.style.width = watchW + "px";
+      watch.style.height = watchH + "px";
+
+      setFont(".top", fitPx(14, 2.4, 22));
+      setFont(".label", fitPx(15, 2.9, 26));
+      setFont(".hm", tall ? fitPx(84, 25, 190) : fitPx(92, 24, 169));
+      setFont(".seconds", fitPx(32, 7, 58));
+      setFont(".sponsor-kicker", fitPx(11, 1.8, 16));
+      setFont(".sponsor-name", fitPx(18, 4.2, 34));
+      setFont(".footer", fitPx(10, 1.8, 15));
+    }
+
+    applyConfig();
+    if (NEEDS_LEGACY_LAYOUT){
+      legacyLayout();
+      window.addEventListener("resize", legacyLayout);
+      window.addEventListener("orientationchange", legacyLayout);
+    }
+
+    renderClock();
+    setInterval(renderClock, 250);
+
+    syncWithHost();
+    scheduleNextCheck();
+
+    // When the connection comes back, check straight away.
+    window.addEventListener("online", function(){ syncWithHost(); });
+
+    // If the display sleeps/wakes, repaint and check immediately.
+    var hiddenKey = typeof document.hidden !== "undefined" ? "hidden" :
+      (typeof document.webkitHidden !== "undefined" ? "webkitHidden" : null);
+    if (hiddenKey){
+      document.addEventListener(hiddenKey === "hidden" ? "visibilitychange" : "webkitvisibilitychange", function(){
+        if (!document[hiddenKey]){
+          renderClock();
+          syncWithHost();
+        }
+      });
+    }
+
+    // Keep a copy of the page on the screen so it opens with no connection.
+    if ("serviceWorker" in navigator){
+      window.addEventListener("load", function(){
+        try { navigator.serviceWorker.register("sw.js").then(null, function(){}); } catch (e) {}
+      });
+    }
+  </script>
+</body>
+</html>
