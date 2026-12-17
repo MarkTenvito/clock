@@ -1,4 +1,4 @@
-"""Rebuild ../index.html from template.html, embedding the font and logo.
+"""Rebuild ../index.html from template.html, embedding the fonts and logo.
 
     python3 source/build.py
 
@@ -17,6 +17,7 @@ def b64(name):
 
 page = (here / 'template.html').read_text(encoding='utf-8')
 page = page.replace('{{FONT}}', b64('inter-600.woff2'))
+page = page.replace('{{DIGITS}}', b64('digits.woff2'))
 page = page.replace('{{LOGO}}', b64('logo-white.png'))
 (here.parent / 'index.html').write_text(page, encoding='utf-8')
 print('index.html: %d bytes' % len(page.encode('utf-8')))

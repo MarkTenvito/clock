@@ -4,7 +4,9 @@ A full-screen portrait clock for The Picture Works' signage screens, for when
 there's no advertising to show. Black screen, the hour in white above the
 minutes in Picture Works blue, the seconds in white below them (lined up on
 the right), the day and date at the top, and the white Picture Works logo in
-the bottom-right corner.
+the bottom-right corner. The digits are tall and slender: a light,
+Helvetica Neue Light-like cut stretched to 2.65 times its height, with the 1
+a single vertical stroke.
 
 Everything, logo included, sits in one 720 × 1920 frame. On a screen of any
 other size the whole frame is scaled to fit and centred.
@@ -63,8 +65,22 @@ Design changes: edit `source/template.html`, then rebuild `index.html`:
 python3 source/build.py
 ```
 
-The build puts `source/inter-600.woff2` (Inter SemiBold, OFL licence in
-`source/inter-LICENSE.txt`) and `source/logo-white.png` into the page.
+The build puts `source/inter-600.woff2` (Inter SemiBold, for the date),
+`source/digits.woff2` (the digits) and `source/logo-white.png` into the page.
+Both fonts are made from Inter (OFL licence in `source/inter-LICENSE.txt`).
+
+The digits are their own small font, made by `source/make_digits.py` from
+Inter's variable font: weight 280 (the stroke of Helvetica Neue Light), 2.65
+times taller, a little narrower, every digit the same width, and a plain bar
+for the 1. The stretch is built into the font, so the page needs no CSS
+transforms. To change the treatment (weight, stretch, width), rerun it with
+other values, then rebuild the page:
+
+```
+pip install fonttools brotli skia-pathops
+python3 source/make_digits.py "path/to/Inter[opsz,wght].ttf" --stretch 2.65
+python3 source/build.py
+```
 
 Pushing to `main` updates the GitHub address within a minute or two. To update
 Render too, start a deploy of the `tenvito-clock` static site in Render: this

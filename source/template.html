@@ -7,8 +7,9 @@
   <title>Clock</title>
   <style>
     /*
-      The Picture Works display clock. One self-contained file: the font
-      (Inter SemiBold, SIL Open Font License) and the logo are built in, so it
+      The Picture Works display clock. One self-contained file: the fonts
+      (Inter SemiBold for the date, and the clock's own tall digits made from
+      Inter Light; SIL Open Font License) and the logo are built in, so it
       can be hosted anywhere as a single page.
 
       Everything sits in one 720 x 1920 frame (portrait). On a screen of any
@@ -22,6 +23,17 @@
       font-weight: 600;
       font-style: normal;
       src: url(data:font/woff2;base64,{{FONT}}) format('woff2');
+    }
+
+    /* The digits: a light, Helvetica Neue Light-like cut, stretched tall and
+       slender, with the 1 a single vertical stroke (source/make_digits.py).
+       The font is exactly as tall as the digits, with the baseline at the
+       bottom, so a row's height is the height of its digits. */
+    @font-face {
+      font-family: 'ClockDigits';
+      font-weight: 400;
+      font-style: normal;
+      src: url(data:font/woff2;base64,{{DIGITS}}) format('woff2');
     }
 
     html, body {
@@ -68,31 +80,35 @@
     }
     .date b { color: #f5f5f7; font-weight: 600; }
 
+    /* Heights are the digits' own heights: the font size is the height
+       divided by 1.9277 (the digit font's height in em). */
     .digits {
       position: absolute;
       left: 0;
       right: 0;
-      top: 460px;
+      top: 439px;
       text-align: center;
-      font-size: 500px;
-      line-height: .86;
-      letter-spacing: -.035em;
-      -webkit-font-feature-settings: 'tnum';
-      font-feature-settings: 'tnum';
+      font-family: 'ClockDigits', 'ClockInter', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      font-weight: 400;
+      letter-spacing: 0;
       white-space: nowrap;
     }
     /* The column is as wide as the big numbers, so the seconds line up
        with their right-hand edge. */
     .column { display: inline-block; text-align: right; }
-    #hh, #mm { height: 470px; }
-    #mm { color: #6da1f2; } /* The Picture Works blue */
+    #hh, #mm {
+      font-size: 259.4px; /* digits 500px tall */
+      height: 500px;
+      line-height: 500px;
+    }
+    #mm { margin-top: 50px; color: #6da1f2; } /* The Picture Works blue */
 
     .seconds {
-      margin-top: 40px;
-      margin-right: 6px; /* lines up the edges of the digits */
-      font-size: 170px;
-      line-height: .86;
-      letter-spacing: -.02em;
+      margin-top: 56px;
+      margin-right: 7px; /* lines up the edges of the digits */
+      font-size: 77.8px;  /* digits 150px tall */
+      height: 150px;
+      line-height: 150px;
     }
 
     .logo {
