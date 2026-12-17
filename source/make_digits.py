@@ -6,18 +6,20 @@
 The source font is Inter's variable font (SIL Open Font License, see
 inter-LICENSE.txt), from https://github.com/rsms/inter or Google Fonts.
 
-The treatment: a light, Helvetica Neue Light-like weight, stretched to 2.65
-times its height and made a little narrower, with every digit in a cell of the
-same width so the time never jumps about. The 1 is a single vertical stroke,
-as wide as the other digits' strokes. The stretch is built into the font
-itself, so the page needs no CSS transforms (old Android players) and the
-clock's script just writes plain digits.
+The treatment: a light weight drawn 1.75 times taller and a little narrower,
+with every digit in a cell of the same width so the time never jumps about.
+The 1 is a single vertical stroke, as wide as the other digits' strokes. The
+stretch is built into the font itself, so the page needs no CSS transforms
+(old Android players) and the clock's script just writes plain digits.
 
 The font's height (ascender) is exactly the height of the digits and it has no
 descender, so a line of these digits with `line-height: normal` (or a
-line-height equal to 1.928em) is a box exactly as tall as the digits, with the
+line-height equal to 1.2734em) is a box exactly as tall as the digits, with the
 baseline at its bottom. Round digits (0, 3, 6, 8, 9) overshoot that box by a
 few pixels above and below, as they do in any typeface.
+
+History: 17 Dec 2026 first at weight 280 stretched 2.65 (Helvetica Neue Light
+style); too long, too thin and pulled-looking, so now weight 380/230, 1.75.
 
 After changing it, rebuild the page: python3 source/build.py
 """
@@ -29,6 +31,7 @@ from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
+from fontTools.ttLib.removeOverlaps import removeOverlaps
 from fontTools.varLib import instancer
 
 here = pathlib.Path(__file__).resolve().parent
@@ -36,39 +39,64 @@ here = pathlib.Path(__file__).resolve().parent
 p = argparse.ArgumentParser()
 p.add_argument('source', help="Inter's variable font, Inter[opsz,wght].ttf")
 p.add_argument('--out', default=str(here / 'digits.woff2'))
-p.add_argument('--weight', type=float, default=280)   # Inter 280 has Helvetica Neue Light's stroke
+p.add_argument('--weight', type=float, default=380)    # the upright strokes
+p.add_argument('--weight-y', type=float, default=230)  # the across strokes (tops and bottoms), before stretching
 p.add_argument('--opsz', type=float, default=14)
-p.add_argument('--stretch', type=float, default=2.65)  # taller
-p.add_argument('--width', type=float, default=0.916)   # narrower
-p.add_argument('--cell', type=float, default=0.518)    # each digit's width, in em
-p.add_argument('--bar', type=float, default=0.062)     # the 1's stroke, in em before narrowing
+p.add_argument('--stretch', type=float, default=1.75)  # taller
+p.add_argument('--width', type=float, default=0.96)    # narrower (below 1) or wider
+p.add_argument('--cell', type=float, default=0.555)    # each digit's width, in em
+p.add_argument('--bar', type=float, default=None)      # the 1's stroke, in em before narrowing (default: Inter's own 1)
 args = p.parse_args()
 
-font = TTFont(args.source)
-axes = {a.axisTag for a in font['fvar'].axes}
-location = {'wght': args.weight}
-if 'opsz' in axes:
-    location['opsz'] = args.opsz
-font = instancer.instantiateVariableFont(font, location, overlap=instancer.OverlapMode.REMOVE)
+
+def instance(weight):
+    """Inter at one weight, with every glyph's points kept as they are, so two weights line up point for point."""
+    source = TTFont(args.source)
+    location = {'wght': weight}
+    if 'opsz' in {a.axisTag for a in source['fvar'].axes}:
+        location['opsz'] = args.opsz
+    return instancer.instantiateVariableFont(source, location)
+
+
+# Stretching a font makes its across strokes thicker by the same factor, which
+# looks pulled. So the upright strokes come from one weight (--weight) and the
+# across strokes from a lighter one (--weight-y): every point takes its x from
+# the first and its y from the second. Stretched, the two then match, and the
+# digits look drawn tall rather than pulled.
+font = instance(args.weight)
+yfont = instance(args.weight_y) if args.weight_y != args.weight else font
 
 upm = font['head'].unitsPerEm
 cap = font['OS/2'].sCapHeight
 top = int(round(cap * args.stretch))
 cell = int(round(args.cell * upm))
 glyphs = font.getGlyphSet()
+yglyphs = yfont.getGlyphSet()
 cmap = font.getBestCmap()
 glyf = font['glyf']
 hmtx = font['hmtx']
 
 
+def outline(glyphset, name):
+    recording = DecomposingRecordingPen(glyphset)  # some digits are built from parts
+    glyphset[name].draw(recording)
+    return recording.value
+
+
 def redraw(target, source):
-    """Draw `source` stretched and narrowed, centred in the cell, into `target`."""
+    """Draw `source` stretched, centred in the cell, into `target`."""
     advance = hmtx[source][0]
+    steps = outline(glyphs, source)
+    if yfont is not font:
+        across = outline(yglyphs, source)
+        assert [(op, len(pts)) for op, pts in steps] == [(op, len(pts)) for op, pts in across], source
+        steps = [(op, tuple(None if a is None else (a[0], b[1]) for a, b in zip(pts, other)))
+                 for (op, pts), (_, other) in zip(steps, across)]
     pen = TTGlyphPen(None)
     dx = cell / 2.0 - args.width * advance / 2.0
-    outline = DecomposingRecordingPen(glyphs)  # some digits are built from parts
-    glyphs[source].draw(outline)
-    outline.replay(TransformPen(pen, (args.width, 0, 0, args.stretch, dx, 0)))
+    drawing = TransformPen(pen, (args.width, 0, 0, args.stretch, dx, 0))
+    for op, pts in steps:
+        getattr(drawing, op)(*pts)
     store(target, pen.glyph())
 
 
@@ -90,8 +118,16 @@ for ch in '023456789':
     redraw(name, tabular.get(name, name))
 redraw(cmap[ord('-')], cmap[ord('-')])
 
-# The 1: one plain vertical stroke from the baseline to the top of the digits.
-half = args.bar * args.width * upm / 2.0
+# The 1: one plain vertical stroke from the baseline to the top of the digits,
+# as wide as the stem of Inter's own 1 at the upright weight (its plain 1:
+# the tabular 1 has a foot).
+if args.bar is None:
+    foot = [x for op, pts in outline(glyphs, cmap[ord('1')])
+            for x, y in [pt for pt in pts if pt is not None] if y == 0]
+    stem = max(foot) - min(foot)
+else:
+    stem = args.bar * upm
+half = stem * args.width / 2.0
 left, right = int(round(cell / 2.0 - half)), int(round(cell / 2.0 + half))
 pen = TTGlyphPen(None)
 pen.moveTo((left, 0))
@@ -100,6 +136,8 @@ pen.lineTo((right, top))
 pen.lineTo((right, 0))
 pen.closePath()
 store(cmap[ord('1')], pen.glyph())
+
+removeOverlaps(font, [cmap[ord(c)] for c in '0123456789-'], removeHinting=True)
 
 options = subset.Options()
 options.flavor = 'woff2'
