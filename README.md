@@ -4,8 +4,8 @@ A full-screen portrait clock for The Picture Works' signage screens, for when
 there's no advertising to show. Black screen, the hour in white above the
 minutes in Picture Works blue, the seconds in white below them (lined up on
 the right), the day and date at the top, and the white Picture Works logo in
-the bottom-right corner. The digits are tall and slender: a light cut drawn
-1.75 times taller, with the 1 a single vertical stroke.
+the bottom-right corner. The digits are tall and narrow with an even stroke,
+after the iPhone's lock-screen clock, and the 1 has a small flag.
 
 Everything, logo included, sits in one 720 × 1920 frame. On a screen of any
 other size the whole frame is scaled to fit and centred.
@@ -66,21 +66,25 @@ python3 source/build.py
 
 The build puts `source/inter-600.woff2` (Inter SemiBold, for the date),
 `source/digits.woff2` (the digits) and `source/logo-white.png` into the page.
-Both fonts are made from Inter (OFL licence in `source/inter-LICENSE.txt`).
+Both fonts are under the SIL Open Font License (`source/inter-LICENSE.txt`,
+`source/sofia-sans-LICENSE.txt`).
 
 The digits are their own small font, made by `source/make_digits.py` from
-Inter's variable font: 1.75 times taller, a little narrower, every digit the
-same width, and a plain bar for the 1. The upright strokes come from weight
-380 and the tops and bottoms from weight 230, so after stretching they match
-and the digits don't look pulled. The stretch is built into the font, so the
-page needs no CSS transforms. To change the treatment (weights, stretch,
-width), rerun it with other values, then rebuild the page:
+Sofia Sans Extra Condensed's variable font: drawn 1.84 times taller, every
+digit the same width, and a 1 with a small flag and no foot. The upright
+strokes come from weight 545 and the tops and bottoms from weight 300, so
+after stretching they match and the digits don't look pulled. The stretch is
+built into the font, so the page needs no CSS transforms. To change the
+treatment (weights, stretch, the 1), rerun it with other values, then rebuild
+the page:
 
 ```
 pip install fonttools brotli skia-pathops
-python3 source/make_digits.py "path/to/Inter[opsz,wght].ttf" --stretch 1.75
+python3 source/make_digits.py "path/to/SofiaSansExtraCondensed[wght].ttf" --stretch 1.84
 python3 source/build.py
 ```
+
+`--one bar` gives a 1 that is a single plain stroke.
 
 Pushing to `main` updates the GitHub address within a minute or two. To update
 Render too, start a deploy of the `tenvito-clock` static site in Render: this

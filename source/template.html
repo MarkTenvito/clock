@@ -9,8 +9,8 @@
     /*
       The Picture Works display clock. One self-contained file: the fonts
       (Inter SemiBold for the date, and the clock's own tall digits made from
-      Inter Light; SIL Open Font License) and the logo are built in, so it
-      can be hosted anywhere as a single page.
+      Sofia Sans Extra Condensed; both SIL Open Font License) and the logo
+      are built in, so it can be hosted anywhere as a single page.
 
       Everything sits in one 720 x 1920 frame (portrait). On a screen of any
       other size the whole frame is scaled to fit and centred, logo included.
@@ -25,8 +25,8 @@
       src: url(data:font/woff2;base64,{{FONT}}) format('woff2');
     }
 
-    /* The digits: a light cut drawn tall and slender, with the 1 a single
-       vertical stroke (source/make_digits.py).
+    /* The digits: tall and narrow with an even stroke, after the iPhone's
+       lock-screen clock; the 1 has a small flag (source/make_digits.py).
        The font is exactly as tall as the digits, with the baseline at the
        bottom, so a row's height is the height of its digits. */
     @font-face {
@@ -81,12 +81,12 @@
     .date b { color: #f5f5f7; font-weight: 600; }
 
     /* Heights are the digits' own heights: the font size is the height
-       divided by 1.2734 (the digit font's height in em). */
+       divided by 1.2050 (the digit font's height in em). */
     .digits {
       position: absolute;
       left: 0;
       right: 0;
-      top: 459px;
+      top: 449px;
       text-align: center;
       font-family: 'ClockDigits', 'ClockInter', Roboto, 'Helvetica Neue', Arial, sans-serif;
       font-weight: 400;
@@ -97,18 +97,18 @@
        with their right-hand edge. */
     .column { display: inline-block; text-align: right; }
     #hh, #mm {
-      font-size: 353.4px; /* digits 450px tall */
-      height: 450px;
-      line-height: 450px;
+      font-size: 398.3px; /* digits 480px tall */
+      height: 480px;
+      line-height: 480px;
     }
     #mm { margin-top: 56px; color: #6da1f2; } /* The Picture Works blue */
 
     .seconds {
       margin-top: 58px;
-      margin-right: 9px; /* lines up the edges of the digits */
-      font-size: 106px;   /* digits 135px tall */
-      height: 135px;
-      line-height: 135px;
+      margin-right: 13px; /* lines up the edges of the digits */
+      font-size: 119.5px; /* digits 144px tall */
+      height: 144px;
+      line-height: 144px;
     }
 
     .logo {
