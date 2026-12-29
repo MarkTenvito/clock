@@ -2,164 +2,262 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Clock</title>
+  <meta name="theme-color" content="#080d14" />
+  <title>Time After Time | The Picture Works</title>
   <style>
     /*
-      The Picture Works display clock. One self-contained file: the fonts
-      (Inter SemiBold for the date, and the clock's own tall digits made from
-      Sofia Sans Extra Condensed; both SIL Open Font License) and the logo
-      are built in, so it can be hosted anywhere as a single page.
+      Time After Time: The Picture Works display clock, "Precision Dial"
+      design (approved 18 Dec 2026). One self-contained file: the font and the
+      logo are built in, so it can be hosted anywhere as a single page.
 
       Everything sits in one 720 x 1920 frame (portrait). On a screen of any
-      other size the whole frame is scaled to fit and centred, logo included.
+      other size the whole frame is scaled to fit and centred.
 
-      Written for old Android players too (Chrome 30+): no CSS variables, no
-      grid, no clamp(); prefixed transforms.
+      Written for old Android players too (Chrome 30+ / WebView 66): no CSS
+      variables, no grid, no conic gradients; prefixed flexbox and transforms.
+      The ring and hands are drawn on a canvas.
     */
+
+    /* TPW Clock Sans: a Helvetica-style face (TeX Gyre Heros, GUST Font
+       License), cut down to the characters the clock uses and given Helvetica
+       Neue's line metrics, so the screens look the same as the design. The
+       players have no Helvetica of their own. */
     @font-face {
-      font-family: 'ClockInter';
-      font-weight: 600;
+      font-family: 'TPW Clock Sans';
+      font-weight: 400;
       font-style: normal;
       src: url(data:font/woff2;base64,{{FONT}}) format('woff2');
     }
 
-    /* The digits: tall and narrow with an even stroke, after the iPhone's
-       lock-screen clock; the 1 has a small flag (source/make_digits.py).
-       The font is exactly as tall as the digits, with the baseline at the
-       bottom, so a row's height is the height of its digits. */
-    @font-face {
-      font-family: 'ClockDigits';
-      font-weight: 400;
-      font-style: normal;
-      src: url(data:font/woff2;base64,{{DIGITS}}) format('woff2');
-    }
-
+    * { box-sizing: border-box; }
     html, body {
       margin: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #050506;
-    }
-
-    body {
-      color: #f5f5f7;
-      font-family: 'ClockInter', Roboto, 'Helvetica Neue', Arial, sans-serif;
-      font-weight: 600;
+      background: #080d14;
+      color: #e7edf3;
+      font-family: 'TPW Clock Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      -webkit-text-size-adjust: 100%;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
       -webkit-font-smoothing: antialiased;
     }
-
+    /* A fixed, clipped screen: the 720 px frame inside it never widens the
+       page, so phones don't zoom out before the frame is scaled to fit. */
+    #screen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
     #stage {
       position: absolute;
-      left: 50%;
-      top: 50%;
+      top: 0;
+      left: 0;
       width: 720px;
       height: 1920px;
-      margin-left: -360px;
-      margin-top: -960px;
       overflow: hidden;
-      background: -webkit-radial-gradient(50% 0%, ellipse cover, rgba(109,161,242,.16), rgba(109,161,242,0) 55%), #050506;
-      background: radial-gradient(ellipse at 50% 0%, rgba(109,161,242,.16), rgba(109,161,242,0) 55%), #050506;
-      -webkit-transform-origin: 50% 50%;
-      transform-origin: 50% 50%;
+      background: #101922;
+      background: -webkit-radial-gradient(50% 28%, ellipse farthest-corner, #17232f 0%, #101922 35%, #0a1119 70%, #080d14 100%);
+      background: radial-gradient(ellipse at 50% 28%, #17232f 0%, #101922 35%, #0a1119 70%, #080d14 100%);
+      -webkit-transform-origin: 0 0;
+      transform-origin: 0 0;
     }
-
-    .date {
+    #date {
       position: absolute;
-      left: 0;
-      right: 0;
-      top: 330px;
-      text-align: center;
-      font-size: 30px;
-      letter-spacing: .16em;
-      text-transform: uppercase;
-      color: #8e8e93;
-      white-space: nowrap;
-    }
-    .date b { color: #f5f5f7; font-weight: 600; }
-
-    /* Heights are the digits' own heights: the font size is the height
-       divided by 1.2050 (the digit font's height in em). */
-    .digits {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 449px;
-      text-align: center;
-      font-family: 'ClockDigits', 'ClockInter', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      top: 144px;
+      left: 58px;
+      right: 58px;
+      font-size: 36.7px;
+      color: #c5d0dc;
       font-weight: 400;
-      letter-spacing: 0;
+      line-height: 1.2;
+      text-align: center;
+      letter-spacing: .015em;
       white-space: nowrap;
     }
-    /* The column is as wide as the big numbers, so the seconds line up
-       with their right-hand edge. */
-    .column { display: inline-block; text-align: right; }
-    #hh, #mm {
-      font-size: 398.3px; /* digits 480px tall */
-      height: 480px;
-      line-height: 480px;
-    }
-    #mm { margin-top: 56px; color: #6da1f2; } /* The Picture Works blue */
-
-    .seconds {
-      margin-top: 58px;
-      margin-right: 13px; /* lines up the edges of the digits */
-      font-size: 119.5px; /* digits 144px tall */
-      height: 144px;
-      line-height: 144px;
-    }
-
-    .logo {
+    #dial {
       position: absolute;
-      right: 44px;
-      bottom: 44px;
-      width: 170px;
-      height: 85px;
+      top: 336px;
+      left: 64.8px;
+      width: 590.4px;
+      height: 590.4px;
+      display: block;
+    }
+    #digital {
+      position: absolute;
+      top: 1186.6px;
+      left: 43px;
+      right: 43px;
+      height: 297.6px;
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-box-pack: center;
+      -webkit-justify-content: center;
+      justify-content: center;
+      font-size: 219.6px;
+      line-height: 1;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums lining-nums;
+      white-space: nowrap;
+      text-align: center;
+    }
+    #digital .digit {
+      position: relative;
+      -webkit-flex: none;
+      flex: none;
+      width: .5em;
+      height: 1em;
+      margin: 0 .0074em;
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-box-pack: center;
+      -webkit-justify-content: center;
+      justify-content: center;
+    }
+    #digital .glyph {
+      display: block;
+      -webkit-transform: scale(.93, 1.6);
+      transform: scale(.93, 1.6);
+      -webkit-transform-origin: center;
+      transform-origin: center;
+    }
+    /* The 1 is a plain stroke, with no foot or slanted top. Its narrower cell
+       gives the colon and the numbers beside it optical spacing. */
+    #digital .digit[data-digit="1"] { width: .18em; }
+    #digital .digit[data-digit="1"] .glyph { visibility: hidden; }
+    #digital .digit[data-digit="1"]:after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: .070em;
+      height: 1.12em;
+      -webkit-transform: translate(-50%, -50%);
+      transform: translate(-50%, -50%);
+      background: currentColor;
+    }
+    #digital .colon {
+      width: .19em;
+      height: .67em;
+      margin: 0 .0224em;
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-orient: vertical;
+      -webkit-flex-direction: column;
+      flex-direction: column;
+      -webkit-box-pack: justify;
+      -webkit-justify-content: space-between;
+      justify-content: space-between;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-flex: none;
+      flex: none;
+    }
+    #digital .colon i {
+      display: block;
+      width: .075em;
+      height: .075em;
+      border-radius: 50%;
+      background: #64c6ff;
+    }
+    #branding {
+      position: absolute;
+      left: 43.2px;
+      right: 43.2px;
+      bottom: 90.2px;
+      text-align: center;
+      line-height: 1.55;
+    }
+    #branding .name {
+      font-size: 27px;
+      font-weight: 400;
+      letter-spacing: .14em;
+      color: #e2e8ef;
+      /* The design sets this in Helvetica Neue Medium; a hairline stroke
+         gives the built-in regular face the same weight. */
+      -webkit-text-stroke: 1px #e2e8ef;
+    }
+    /* The Picture Works logo (white), in place of the design's text wordmark. */
+    #branding .logo {
+      display: block;
+      width: 124px;
+      height: 62px;
+      margin: 12px auto 0;
     }
 
     /* Add ?debug=1 to the address to see whether the time check is working. */
     #status {
       display: none;
       position: absolute;
-      left: 44px;
-      bottom: 60px;
-      font-size: 22px;
+      left: 0;
+      right: 0;
+      bottom: 28px;
+      text-align: center;
+      font-size: 20px;
       letter-spacing: .12em;
-      color: #8e8e93;
+      color: #8da0b1;
     }
   </style>
 </head>
 <body>
-  <div id="stage">
-    <div class="date" id="date"></div>
-    <div class="digits"><div class="column">
-      <div id="hh">--</div><div id="mm">--</div><div class="seconds" id="ss"></div>
-    </div></div>
-    <img class="logo" alt="The Picture Works" src="data:image/png;base64,{{LOGO}}" />
+  <div id="screen">
+  <main id="stage" role="img" aria-label="Time After Time clock">
+    <div id="date" aria-hidden="true"></div>
+    <canvas id="dial" width="1180" height="1180" aria-hidden="true"></canvas>
+    <div id="digital" aria-hidden="true">
+      <span class="digit" data-digit="0"><span class="glyph">0</span></span>
+      <span class="digit" data-digit="0"><span class="glyph">0</span></span>
+      <span class="colon"><i></i><i></i></span>
+      <span class="digit" data-digit="0"><span class="glyph">0</span></span>
+      <span class="digit" data-digit="0"><span class="glyph">0</span></span>
+    </div>
+    <div id="branding" aria-hidden="true">
+      <div class="name">TIME AFTER TIME</div>
+      <img class="logo" alt="The Picture Works" src="data:image/png;base64,{{LOGO}}" />
+    </div>
     <div id="status"></div>
+  </main>
   </div>
 
   <script>
+  (function () {
+    'use strict';
+
     /*
       =============================================================
       SIMPLE CONFIG: edit these values and redeploy
       =============================================================
     */
     var CONFIG = {
-      use24Hour: true,
-      showSeconds: true,
-      showDate: true,
+      zone: 'Europe/Dublin', // shown unless the address says ?tz=...
       syncEveryMinutes: 5
     };
 
     /*
       How the time works
-      1) It always shows Irish time, whatever time zone the screen is set to.
-         The screen's clock is only used as a count of milliseconds since 1970,
-         which does not depend on its time zone; the Irish summer-time rule is
-         applied here (irishTime).
+      1) It shows Irish time by default, whatever time zone the screen is set
+         to (players on Wi-Fi often have the wrong one). The screen's clock is
+         only used as a count of milliseconds since 1970, which does not depend
+         on its time zone; the summer-time rule is applied here.
+         ?tz=Europe/Sarajevo (or another IANA zone) shows that zone instead;
+         ?tz=device uses the screen's own time zone.
       2) It corrects the screen's clock against this page's own host, using the
          Date header of a small HEAD request: five quick checks at start-up,
          then every few minutes (every minute after a failed check). Slow
@@ -173,28 +271,52 @@
       functions, no fetch.
     */
 
-    /* irish-time:start */
-    // Irish summer time (UTC+1) runs from 01:00 UTC on the last Sunday in
-    // March to 01:00 UTC on the last Sunday in October, the EU rule. The rest
-    // of the year Ireland is on GMT (UTC+0). If the rule ever changes, change
-    // it here.
+    /* local-time:start */
+    // European summer time runs from 01:00 UTC on the last Sunday in March to
+    // 01:00 UTC on the last Sunday in October, the EU rule, in Ireland, the UK
+    // and the EU alike (and in Bosnia and Herzegovina). If the rule ever
+    // changes, change it here.
     function lastSundayAt0100Utc(year, month) { // month: 0 = January
       var d = new Date(Date.UTC(year, month + 1, 0, 1, 0, 0)); // last day of the month, 01:00 UTC
       d.setUTCDate(d.getUTCDate() - d.getUTCDay());
       return d.getTime();
     }
 
-    function irishOffsetMs(utcMs) {
+    function europeanSummer(utcMs) {
       var year = new Date(utcMs).getUTCFullYear();
-      var summer = utcMs >= lastSundayAt0100Utc(year, 2) && utcMs < lastSundayAt0100Utc(year, 9);
-      return summer ? 3600000 : 0;
+      return utcMs >= lastSundayAt0100Utc(year, 2) && utcMs < lastSundayAt0100Utc(year, 9);
     }
 
-    function irishTime(utcMs) {
-      var d = new Date(utcMs + irishOffsetMs(utcMs));
-      return { h: d.getUTCHours(), m: d.getUTCMinutes(), s: d.getUTCSeconds() };
+    // Zones that follow the EU rule, with their winter offset from UTC in
+    // minutes. These need nothing from the browser.
+    var EUROPEAN_ZONES = {
+      'Europe/Dublin': 0, 'Europe/London': 0, 'Europe/Lisbon': 0,
+      'Europe/Sarajevo': 60, 'Europe/Zagreb': 60, 'Europe/Belgrade': 60,
+      'Europe/Ljubljana': 60, 'Europe/Podgorica': 60, 'Europe/Skopje': 60,
+      'Europe/Vienna': 60, 'Europe/Berlin': 60, 'Europe/Zurich': 60,
+      'Europe/Paris': 60, 'Europe/Brussels': 60, 'Europe/Amsterdam': 60,
+      'Europe/Luxembourg': 60, 'Europe/Madrid': 60, 'Europe/Rome': 60,
+      'Europe/Prague': 60, 'Europe/Bratislava': 60, 'Europe/Budapest': 60,
+      'Europe/Warsaw': 60, 'Europe/Copenhagen': 60, 'Europe/Stockholm': 60,
+      'Europe/Oslo': 60, 'Europe/Malta': 60,
+      'Europe/Athens': 120, 'Europe/Helsinki': 120, 'Europe/Sofia': 120,
+      'Europe/Bucharest': 120, 'Europe/Riga': 120, 'Europe/Tallinn': 120,
+      'Europe/Vilnius': 120
+    };
+
+    function europeanOffsetMs(winterMinutes, utcMs) {
+      return winterMinutes * 60000 + (europeanSummer(utcMs) ? 3600000 : 0);
     }
-    /* irish-time:end */
+
+    // The wall clock in a zone that is offsetMs ahead of UTC.
+    function wallClock(utcMs, offsetMs) {
+      var d = new Date(utcMs + offsetMs);
+      return {
+        h: d.getUTCHours(), m: d.getUTCMinutes(), s: d.getUTCSeconds(), ms: d.getUTCMilliseconds(),
+        dow: d.getUTCDay(), day: d.getUTCDate(), month: d.getUTCMonth()
+      };
+    }
+    /* local-time:end */
 
     /* time-check:start */
     var MAX_WAIT_MS = 3000;     // answers slower than this are ignored
@@ -249,20 +371,99 @@
     var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
       'August', 'September', 'October', 'November', 'December'];
+    var search = window.location.search;
+    var DEBUG = /[?&]debug=1/.test(search);
+    // ?preview=21:42 (or 21:42:30) shows a fixed time, for checking the design.
+    var PREVIEW = /[?&]preview=(\d\d):(\d\d)(?::(\d\d))?/.exec(search);
 
-    // The Irish calendar date, from the same rule as irishTime.
-    function irishDate(utcMs) {
-      var d = new Date(utcMs + irishOffsetMs(utcMs));
-      return { dow: d.getUTCDay(), day: d.getUTCDate(), month: d.getUTCMonth() };
+    function warn(message, detail) {
+      try { if (window.console && console.warn) console.warn('Time After Time: ' + message, detail); } catch (e) {}
     }
 
-    var lastSyncOk = false;
-    var syncBusy = false;
-    var quickChecksLeft = 4;
-    var shown = { h: null, m: null, s: null, date: null };
-    var DEBUG = /[?&]debug=1/.test(window.location.search);
-    // ?preview=21:42 (or 21:42:30) shows a fixed time, for checking the design.
-    var PREVIEW = /[?&]preview=(\d\d):(\d\d)(?::(\d\d))?/.exec(window.location.search);
+    // Any other IANA zone, through the browser's own time zone data. Asked
+    // once a minute at most.
+    function browserZoneOffset(zone) {
+      try {
+        if (typeof Intl === 'undefined' || !Intl.DateTimeFormat) return null;
+        var fmt = new Intl.DateTimeFormat('en-GB', {
+          timeZone: zone, hour12: false, year: 'numeric', month: 'numeric', day: 'numeric',
+          hour: 'numeric', minute: 'numeric', second: 'numeric'
+        });
+        if (typeof fmt.formatToParts !== 'function') return null;
+        var cachedMinute = null, cachedOffset = 0;
+        var offsetAt = function (utcMs) {
+          var minute = Math.floor(utcMs / 60000);
+          if (minute === cachedMinute) return cachedOffset;
+          var parts = fmt.formatToParts(new Date(utcMs)), v = {};
+          for (var i = 0; i < parts.length; i++) v[parts[i].type] = Number(parts[i].value);
+          var wall = Date.UTC(v.year, v.month - 1, v.day, v.hour % 24, v.minute, v.second);
+          if (isNaN(wall)) throw new Error('unreadable time');
+          cachedMinute = minute;
+          cachedOffset = Math.round((wall - utcMs) / 60000) * 60000;
+          return cachedOffset;
+        };
+        offsetAt(Date.now());
+        return offsetAt;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function zoneOffsetFor(zone) {
+      if (zone === 'device') {
+        return function (utcMs) { return -new Date(utcMs).getTimezoneOffset() * 60000; };
+      }
+      if (EUROPEAN_ZONES.hasOwnProperty(zone)) {
+        var winter = EUROPEAN_ZONES[zone];
+        return function (utcMs) { return europeanOffsetMs(winter, utcMs); };
+      }
+      return browserZoneOffset(zone);
+    }
+
+    var zoneName = CONFIG.zone;
+    var zoneOffset = zoneOffsetFor(zoneName);
+    var tzParam = /[?&]tz=([^&#]+)/.exec(search);
+    if (tzParam) {
+      var wanted = '';
+      try { wanted = decodeURIComponent(tzParam[1]); } catch (e) {}
+      var chosen = wanted ? zoneOffsetFor(wanted) : null;
+      if (chosen) {
+        zoneName = wanted;
+        zoneOffset = chosen;
+      } else {
+        warn('time zone not available here; showing ' + zoneName, wanted);
+      }
+    }
+
+    // Set by TPWClock.setTimeSource(); otherwise the screen's clock, corrected.
+    var timeSource = null;
+
+    function currentUtcMs() {
+      var corrected = Date.now() + currentOffsetMs();
+      if (!timeSource) return corrected;
+      var fromSource;
+      try { fromSource = Number(timeSource()); } catch (e) { fromSource = NaN; }
+      return isFinite(fromSource) ? fromSource : corrected;
+    }
+
+    function localParts(utcMs) {
+      var offset;
+      try { offset = zoneOffset(utcMs); } catch (e) {
+        warn('time zone failed; showing Irish time', e);
+        zoneName = 'Europe/Dublin';
+        zoneOffset = zoneOffsetFor(zoneName);
+        offset = zoneOffset(utcMs);
+      }
+      var t = wallClock(utcMs, offset);
+      if (PREVIEW) {
+        t.h = +PREVIEW[1];
+        t.m = +PREVIEW[2];
+        t.s = PREVIEW[3] ? +PREVIEW[3] : 0;
+        t.ms = 0;
+      }
+      t.date = DAYS[t.dow] + ', ' + t.day + ' ' + MONTHS[t.month];
+      return t;
+    }
 
     function pad(n) {
       return (n < 10 ? '0' : '') + n;
@@ -272,40 +473,112 @@
       return document.getElementById(id);
     }
 
-    function renderClock() {
-      var nowMs = Date.now() + currentOffsetMs();
-      var t = irishTime(nowMs);
-      var dt = irishDate(nowMs);
-      if (PREVIEW) {
-        t.h = +PREVIEW[1];
-        t.m = +PREVIEW[2];
-        if (PREVIEW[3]) t.s = +PREVIEW[3];
-      }
-      var h = t.h;
+    var stage = byId('stage');
+    var dateEl = byId('date');
+    var digits = byId('digital').getElementsByTagName('span');
+    var digitCells = [];
+    for (var i = 0; i < digits.length; i++) {
+      if (digits[i].className === 'digit') digitCells.push(digits[i]);
+    }
+    var canvas = byId('dial');
+    var ctx = canvas.getContext ? canvas.getContext('2d') : null;
 
-      if (!CONFIG.use24Hour) {
-        h = h % 12;
-        if (h === 0) h = 12;
-      }
+    var W = 720, H = 1920, D = 590.4, R = D / 2, RING = 11.88;
+    var BLUE = '#64c6ff', TRACK = '#314453', DARK = '#0f1b26';
+    var reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-      // Only touch the page when something changes: easier on slow players.
-      if (h !== shown.h) { shown.h = h; byId('hh').innerHTML = pad(h); }
-      if (t.m !== shown.m) { shown.m = t.m; byId('mm').innerHTML = pad(t.m); }
-      if (CONFIG.showSeconds && t.s !== shown.s) { shown.s = t.s; byId('ss').innerHTML = pad(t.s); }
-
-      var dateKey = dt.dow + '/' + dt.day + '/' + dt.month;
-      if (dateKey !== shown.date) {
-        shown.date = dateKey;
-        byId('date').innerHTML = CONFIG.showDate ?
-          '<b>' + DAYS[dt.dow] + '</b>&nbsp; ' + dt.day + ' ' + MONTHS[dt.month] : '';
+    // Scale the 720 x 1920 frame to fit whatever screen this is, centred.
+    // The dial is drawn at the screen's own resolution, never more than
+    // twice the design size: sharp, and light work for slow players.
+    function fitStage() {
+      var w = window.innerWidth || document.documentElement.clientWidth;
+      var h = window.innerHeight || document.documentElement.clientHeight;
+      if (!w || !h) return;
+      var s = Math.min(w / W, h / H);
+      stage.style.left = ((w - W * s) / 2) + 'px';
+      stage.style.top = ((h - H * s) / 2) + 'px';
+      stage.style.webkitTransform = 'scale(' + s + ')';
+      stage.style.transform = 'scale(' + s + ')';
+      var px = Math.round(D * s * (window.devicePixelRatio || 1));
+      px = Math.max(300, Math.min(1180, px));
+      if (canvas.width !== px) {
+        canvas.width = px;
+        canvas.height = px;
       }
     }
+
+    function hand(degrees, length, tail, width, colour) {
+      var a = (degrees - 90) * Math.PI / 180;
+      ctx.beginPath();
+      ctx.moveTo(R - Math.cos(a) * tail, R - Math.sin(a) * tail);
+      ctx.lineTo(R + Math.cos(a) * length, R + Math.sin(a) * length);
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = colour;
+      ctx.stroke();
+    }
+
+    function disc(radius, colour) {
+      ctx.beginPath();
+      ctx.arc(R, R, radius, 0, Math.PI * 2);
+      ctx.fillStyle = colour;
+      ctx.fill();
+    }
+
+    function drawDial(t) {
+      if (!ctx) return;
+      var second = t.s + (reducedMotion ? 0 : t.ms / 1000);
+      ctx.setTransform(canvas.width / D, 0, 0, canvas.height / D, 0, 0);
+      ctx.clearRect(0, 0, D, D);
+      // The ring fills in blue as the minute goes round.
+      ctx.beginPath();
+      ctx.arc(R, R, R - RING / 2, 0, Math.PI * 2);
+      ctx.lineWidth = RING;
+      ctx.lineCap = 'butt';
+      ctx.strokeStyle = TRACK;
+      ctx.stroke();
+      if (second > 0) {
+        ctx.beginPath();
+        ctx.arc(R, R, R - RING / 2, -Math.PI / 2, -Math.PI / 2 + second / 60 * Math.PI * 2);
+        ctx.strokeStyle = BLUE;
+        ctx.stroke();
+      }
+      hand((t.h % 12) * 30 + t.m * 0.5 + second / 120, D * 0.23, 0, 23.04, '#c9d5e0');
+      hand(t.m * 6 + second * 0.1, D * 0.364, 0, 16.56, '#e8eff5');
+      hand(second * 6, D * 0.458, 57.6, 6.34, BLUE);
+      disc(13.68, BLUE);
+      disc(11.52, DARK);
+      disc(7.2, BLUE);
+    }
+
+    var lastKey = '';
+
+    function render() {
+      var t = localParts(currentUtcMs());
+      drawDial(t);
+      // Only touch the page when the minute or the date changes.
+      var stamp = pad(t.h) + pad(t.m);
+      var key = t.date + stamp;
+      if (key === lastKey) return;
+      lastKey = key;
+      for (var k = 0; k < digitCells.length; k++) {
+        var ch = stamp.charAt(k);
+        digitCells[k].setAttribute('data-digit', ch);
+        digitCells[k].firstChild.innerHTML = ch;
+      }
+      dateEl.innerHTML = t.date;
+      stage.setAttribute('aria-label', 'Time After Time, ' + t.date + ', ' + pad(t.h) + ':' + pad(t.m));
+    }
+
+    var lastSyncOk = false;
+    var syncBusy = false;
+    var quickChecksLeft = 4;
 
     function setStatus(ok) {
       if (!DEBUG) return;
       var el = byId('status');
       el.style.display = 'block';
-      el.innerHTML = ok ? 'TIME CHECKED' : 'SCREEN CLOCK ONLY';
+      el.innerHTML = (ok ? 'TIME CHECKED' : 'SCREEN CLOCK ONLY') + ' &middot; ' + zoneName.toUpperCase();
       el.style.color = ok ? '#7ddc7d' : '#ffb020';
     }
 
@@ -358,28 +631,23 @@
       }, wait);
     }
 
-    // Scale the 720 x 1920 frame to fit whatever screen this is, centred.
-    function fitStage() {
-      var w = window.innerWidth, h = window.innerHeight;
-      if (!w || !h) return;
-      var s = Math.min(w / 720, h / 1920);
-      var stage = byId('stage');
-      stage.style.webkitTransform = 'scale(' + s + ')';
-      stage.style.transform = 'scale(' + s + ')';
-    }
+    // For deployment tests, and for a host that has its own corrected time:
+    // TPWClock.setTimeSource(function () { return correctedEpochMs; }).
+    window.TPWClock = {
+      setTimeSource: function (fn) {
+        if (typeof fn === 'function') { timeSource = fn; render(); }
+      },
+      getLocalParts: localParts,
+      render: render,
+      zone: function () { return zoneName; }
+    };
 
     fitStage();
+    render();
+    // The second hand sweeps: redraw 20 times a second.
+    setInterval(render, 50);
     window.addEventListener('resize', fitStage);
-    window.addEventListener('orientationchange', fitStage);
-
-    // Redraw just after each second begins, so the seconds tick evenly.
-    function tick() {
-      renderClock();
-      var ms = (Date.now() + shownOffsetMs) % 1000;
-      if (ms < 0) ms += 1000;
-      setTimeout(tick, 1000 - ms + 20);
-    }
-    tick();
+    window.addEventListener('orientationchange', function () { fitStage(); render(); });
 
     syncWithHost();
     scheduleNextCheck();
@@ -394,7 +662,7 @@
       document.addEventListener(hiddenKey === 'hidden' ? 'visibilitychange' : 'webkitvisibilitychange', function () {
         if (!document[hiddenKey]) {
           fitStage();
-          renderClock();
+          render();
           syncWithHost();
         }
       });
@@ -407,6 +675,7 @@
         try { navigator.serviceWorker.register('sw.js').then(null, function () {}); } catch (e) {}
       });
     }
+  }());
   </script>
 </body>
 </html>
