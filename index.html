@@ -485,7 +485,6 @@
 
     var W = 720, H = 1920, D = 590.4, R = D / 2, RING = 11.88;
     var BLUE = '#64c6ff', TRACK = '#314453', DARK = '#0f1b26';
-    var reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
     // Scale the 720 x 1920 frame to fit whatever screen this is, centred.
     // The dial is drawn at the screen's own resolution, never more than
@@ -527,7 +526,9 @@
 
     function drawDial(t) {
       if (!ctx) return;
-      var second = t.s + (reducedMotion ? 0 : t.ms / 1000);
+      // The second hand ticks once a second: one redraw a second, light work
+      // for old players.
+      var second = t.s;
       ctx.setTransform(canvas.width / D, 0, 0, canvas.height / D, 0, 0);
       ctx.clearRect(0, 0, D, D);
       // The ring fills in blue as the minute goes round.
@@ -642,10 +643,16 @@
       zone: function () { return zoneName; }
     };
 
+    // Redraw just after each second begins, so the second hand ticks evenly.
+    function tick() {
+      render();
+      var ms = currentUtcMs() % 1000;
+      if (ms < 0) ms += 1000;
+      setTimeout(tick, 1000 - ms + 20);
+    }
+
     fitStage();
-    render();
-    // The second hand sweeps: redraw 20 times a second.
-    setInterval(render, 50);
+    tick();
     window.addEventListener('resize', fitStage);
     window.addEventListener('orientationchange', function () { fitStage(); render(); });
 

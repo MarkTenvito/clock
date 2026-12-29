@@ -6,7 +6,8 @@ there's no advertising to show. This is the "Precision Dial" design (approved
 
 - the day and date at the top
 - an analogue dial: a ring that fills in blue as each minute goes round, and a
-  sweeping blue second hand
+  blue second hand that ticks once a second (one redraw a second, light work
+  for old players)
 - the time in tall digits below it, with a blue colon; the 1 is a plain stroke
 - "TIME AFTER TIME" and the white Picture Works logo at the bottom
 
