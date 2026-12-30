@@ -9,7 +9,7 @@ there's no advertising to show. This is the "Precision Dial" design (approved
   blue second hand that ticks once a second (one redraw a second, light work
   for old players)
 - the time in tall digits below it, with a blue colon; the 1 is a plain stroke
-- "TIME AFTER TIME" and the white Picture Works logo at the bottom
+- the white Picture Works logo at the bottom right, in line with the dial
 
 Everything sits in one 720 × 1920 frame. On a screen of any other size the
 whole frame is scaled to fit and centred.
