@@ -177,12 +177,16 @@
       border-radius: 50%;
       background: #64c6ff;
     }
+    /* "TIME AFTER TIME" and the logo, ranged right as one block, their right
+       edge in line with the dial's (Mark, 30 Dec 2026: the logo didn't work
+       in the centre). For ranged left: text-align: left, and the logo's
+       margin 12px auto 0 0. */
     #branding {
       position: absolute;
-      left: 43.2px;
-      right: 43.2px;
+      left: 64.8px;
+      right: 64.8px;
       bottom: 90.2px;
-      text-align: center;
+      text-align: right;
       line-height: 1.55;
     }
     #branding .name {
@@ -193,13 +197,16 @@
       /* The design sets this in Helvetica Neue Medium; a hairline stroke
          gives the built-in regular face the same weight. */
       -webkit-text-stroke: 1px #e2e8ef;
+      /* letter-spacing leaves a space after the last letter: take it back so
+         the E lines up with the logo. */
+      margin-right: -.14em;
     }
     /* The Picture Works logo (white), in place of the design's text wordmark. */
     #branding .logo {
       display: block;
       width: 124px;
       height: 62px;
-      margin: 12px auto 0;
+      margin: 12px 0 0 auto;
     }
 
     /* Add ?debug=1 to the address to see whether the time check is working. */
