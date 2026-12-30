@@ -18,8 +18,9 @@ class FakeDate extends Date {
   static now() { return fakeNow; }
 }
 
-const load = () => new Function('Date', block('irish-time') + block('time-check') + `
-  return { irishTime, takeSample, currentOffsetMs,
+const load = () => new Function('Date', block('local-time') + block('time-check') + `
+  function irishTime(ms) { return wallClock(ms, europeanOffsetMs(0, ms)); }
+  return { irishTime, wallClock, europeanOffsetMs, EUROPEAN_ZONES, takeSample, currentOffsetMs,
            state: () => ({ targetOffsetMs, shownOffsetMs, offsetLow, offsetHigh }) };`)(FakeDate);
 
 let failures = 0;
@@ -61,6 +62,40 @@ check('the changes happen at 01:00 UTC on the right Sundays (2026)', () => {
   assert.strictEqual(hm(Date.UTC(2026, 2, 29, 1, 0)), '2:0');    // clocks go forward
   assert.strictEqual(hm(Date.UTC(2026, 9, 25, 0, 59)), '1:59');  // 25 Oct, still summer
   assert.strictEqual(hm(Date.UTC(2026, 9, 25, 1, 0)), '1:0');    // clocks go back
+});
+
+check('every zone in the European list matches the time zone database, 2024-2040', () => {
+  const { wallClock, europeanOffsetMs, EUROPEAN_ZONES } = load();
+  const zones = Object.keys(EUROPEAN_ZONES);
+  assert(zones.includes('Europe/Sarajevo') && zones.includes('Europe/Dublin'));
+  let n = 0;
+  for (const zone of zones) {
+    const fmt = new Intl.DateTimeFormat('en-GB', {
+      timeZone: zone, weekday: 'long', day: 'numeric', month: 'long',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    });
+    const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const want = (ms) => {
+      const p = Object.fromEntries(fmt.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+      return `${p.weekday} ${p.day} ${p.month} ${p.hour}:${p.minute}:${p.second}`;
+    };
+    const got = (ms) => {
+      const t = wallClock(ms, europeanOffsetMs(EUROPEAN_ZONES[zone], ms));
+      return `${DAYS[t.dow]} ${t.day} ${MONTHS[t.month]} ` + [t.h, t.m, t.s].map((x) => String(x).padStart(2, '0')).join(':');
+    };
+    const moments = [];
+    for (let ms = Date.UTC(2024, 0, 1); ms < Date.UTC(2041, 0, 1); ms += 3 * 3600000 + 7 * 60000) moments.push(ms);
+    for (let year = 2024; year <= 2040; year++) {
+      for (const month of [2, 9]) {
+        for (let day = 24; day <= 31; day++) {
+          for (let min = -150; min <= 150; min += 5) moments.push(Date.UTC(year, month, day, 1, min, 3));
+        }
+      }
+    }
+    for (const ms of moments) { assert.strictEqual(got(ms), want(ms), `${zone} ${new Date(ms).toISOString()}`); n++; }
+  }
+  console.log(`      (${zones.length} zones, ${n} moments compared)`);
 });
 
 // 2. The time check, against a simulated host whose clock is ahead of the
